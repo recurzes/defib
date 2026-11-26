@@ -57,3 +57,17 @@ curl -X POST "$BASE_URL/contacts/import" -H "X-API-Key: $API_KEY" -H "Content-Ty
 - `422`: blocked, don't retry (`code`: `opted_out`, `campaign_paused`, `contact_not_found`, `ghl_rejected`, `ghl_timeout`, ...).
 - `503` + `Retry-After`: retry with backoff (`ghl_unavailable`, `send_in_progress`).
 - With `dry_run` on, nothing is sent. Turning it off and calling again sends for real and replaces the dry-run row.
+
+## Replies
+
+`POST /replies` with `{"ghl_contact_id", "phone", "body", "ghl_message_id"}` (all optional; n8n maps GHL's inbound webhook to these).
+
+- Matched to a contact by `ghl_contact_id`, then by phone, and to the campaign that last sent them an SMS. An unknown sender is stored anyway.
+- A stop keyword opts the number out before the call returns. Response `201` with the reply row, plus `opt_out: true|false`.
+- Stop rule: the whole message is `STOP`, `STOPALL`, `UNSUBSCRIBE`, `CANCEL`, `END` or `QUIT` (any case, punctuation ignored), or it starts with `stop`, `stopall` or `unsubscribe` ("Stop please").
+
+`PATCH /replies/{id}/intent` with `{"intent": "interested" | "question" | "not_interested" | "unclear"}` saves the AI's label and tags the GHL contact `defib:<intent>`.
+
+- `200` with `tagged: true|false` (unknown senders can't be tagged). `409 opted_out` for an opt-out reply. `503` + `Retry-After` if GHL is down: the intent is saved, call again to tag.
+
+`GET /campaigns/{id}/stats[?date=YYYY-MM-DD]` returns `sent`, `blocked`, `blocked_reasons`, `failed`, `dry_run`, `replies`, `opt_outs`, `interested`. `date` is a day in the campaign's timezone.
