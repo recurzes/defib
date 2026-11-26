@@ -43,8 +43,21 @@ class LiveGHL:
         )
 
     def send_sms(self, ghl_contact_id: str, body: str) -> str:
+        r = self._post("/conversations/messages", {"type": "SMS", "contactId": ghl_contact_id, "message": body})
+        return r.json()["messageId"]
+
+    def add_tag(self, ghl_contact_id: str, tag: str) -> None:
+        # TODO: verify route and Version header against HighLevel's contacts API docs
         try:
-            r = self.http.post("/conversations/messages", json={"type": "SMS", "contactId": ghl_contact_id, "message": body})
+            self._post(f"/contacts/{ghl_contact_id}/tags", {"tags": [tag]})
+        except GHLFailed as e:
+            if e.code == "ghl_timeout":  # adding the same tag twice is harmless, so a timeout is safe to retry
+                raise GHLRetryable(str(e))
+            raise
+
+    def _post(self, path: str, payload: dict) -> httpx.Response:
+        try:
+            r = self.http.post(path, json=payload)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
             raise GHLRetryable(f"Could not reach GHL: {e.__class__.__name__}")
         except httpx.TimeoutException:
@@ -56,18 +69,22 @@ class LiveGHL:
             raise GHLRetryable(f"GHL returned {r.status_code}", _retry_after(r))
         if r.is_error:
             raise GHLFailed("ghl_rejected", f"GHL returned {r.status_code}: {r.text[:200]}")
-        return r.json()["messageId"]
+        return r
 
 
 class MockGHL:
-    """Sends nothing; returns fake ids. Keeps the last sends for inspection."""
+    """Sends nothing; returns fake ids. Keeps the last sends and tags for inspection."""
 
     def __init__(self):
         self.sent: deque[tuple[str, str]] = deque(maxlen=1000)
+        self.tags: deque[tuple[str, str]] = deque(maxlen=1000)
 
     def send_sms(self, ghl_contact_id: str, body: str) -> str:
         self.sent.append((ghl_contact_id, body))
         return f"mock-{uuid.uuid4()}"
+
+    def add_tag(self, ghl_contact_id: str, tag: str) -> None:
+        self.tags.append((ghl_contact_id, tag))
 
 
 _client = MockGHL() if config.GHL_MODE == "mock" else LiveGHL(config.GHL_API_TOKEN)

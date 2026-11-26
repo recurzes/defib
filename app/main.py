@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import campaigns, contacts, messages
+from app import campaigns, contacts, messages, replies
 from app.auth import require_api_key
 from app.errors import ApiError
 
@@ -56,4 +56,5 @@ def auth_check() -> dict:
 api.include_router(campaigns.router)
 api.include_router(contacts.router)
 api.include_router(messages.router)
+api.include_router(replies.router)
 app.include_router(api)

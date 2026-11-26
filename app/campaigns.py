@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
 from typing import Literal
 from uuid import UUID
 
@@ -78,3 +78,38 @@ def next_batch(
     if contacts is None:
         raise HTTPException(404, "Campaign not found")
     return {"contacts": contacts}
+
+
+@router.get("/{campaign_id}/stats")
+def stats(
+    campaign_id: UUID,
+    day: date | None = Query(None, alias="date", description="Only this day, in the campaign's timezone"),
+    db: psycopg.Connection = Depends(get_db),
+) -> dict:
+    campaign = db.execute("select timezone from campaigns where id = %s", [campaign_id]).fetchone()
+    if campaign is None:
+        raise HTTPException(404, "Campaign not found")
+    where = """from messages where campaign_id = %(id)s
+                and (%(day)s::date is null or (created_at at time zone %(tz)s)::date = %(day)s)"""
+    params = {"id": campaign_id, "day": day, "tz": campaign["timezone"]}
+    # Dry-run drafts stay 'queued' and get their own count, so they never inflate 'sent'.
+    # A block is a block in dry run too: nothing went out, and the digest lists why.
+    counts = db.execute(
+        f"""select
+              count(*) filter (where direction = 'outbound' and status = 'sent' and not dry_run) as sent,
+              count(*) filter (where direction = 'outbound' and status = 'blocked') as blocked,
+              count(*) filter (where direction = 'outbound' and status = 'failed' and not dry_run) as failed,
+              count(*) filter (where direction = 'outbound' and status = 'queued' and dry_run) as dry_run,
+              count(*) filter (where direction = 'inbound') as replies,
+              count(*) filter (where direction = 'inbound' and intent = 'opt_out') as opt_outs,
+              count(*) filter (where direction = 'inbound' and intent = 'interested') as interested
+            {where}""",
+        params,
+    ).fetchone()
+    reasons = db.execute(
+        f"select block_reason, count(*) {where} and direction = 'outbound' and status = 'blocked' group by block_reason",
+        params,
+    ).fetchall()
+    return {"campaign_id": campaign_id, "date": day} | counts | {
+        "blocked_reasons": {r["block_reason"]: r["count"] for r in reasons}
+    }

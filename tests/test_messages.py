@@ -13,6 +13,7 @@ DRAFT = "Hi Ada, hope the gutters have held up well since our last visit!"
 class FakeGHL:
     def __init__(self):
         self.calls = []
+        self.tags = []
         self.error = None
 
     def send_sms(self, ghl_contact_id, body):
@@ -20,6 +21,11 @@ class FakeGHL:
         if self.error:
             raise self.error
         return f"ghl-msg-{len(self.calls)}"
+
+    def add_tag(self, ghl_contact_id, tag):
+        self.tags.append((ghl_contact_id, tag))
+        if self.error:
+            raise self.error
 
 
 @pytest.fixture
