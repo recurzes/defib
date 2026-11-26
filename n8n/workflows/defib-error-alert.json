@@ -1,0 +1,212 @@
+{
+  "id": "defibErrorAlert1",
+  "name": "defib - Error alert",
+  "active": false,
+  "nodes": [
+    {
+      "id": "0fb62b9c-8ebf-5d2e-b322-1e49c56cf0aa",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6280cb19-8002-5fcd-a7df-72f5013004ac",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "50590087-e153-5572-a47e-7304a99e1f95",
+              "name": "api_base_url",
+              "value": "https://defib.example.com",
+              "type": "string"
+            },
+            {
+              "id": "8aea4542-714e-517a-bd29-67cc4124aa94",
+              "name": "campaign_id",
+              "value": "00000000-0000-0000-0000-000000000000",
+              "type": "string"
+            },
+            {
+              "id": "b2e0f469-7232-55fb-b8f2-b6e559f9476e",
+              "name": "slack_channel",
+              "value": "#defib-alerts",
+              "type": "string"
+            },
+            {
+              "id": "5f4989c2-4f03-540e-bc81-eeab97c72593",
+              "name": "batch_workflow_name",
+              "value": "defib - Daily batch sender",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "campaign_id must match the batch sender's Config."
+    },
+    {
+      "id": "16761fa4-2dd4-51f6-9c36-286aa3ff7532",
+      "name": "From the batch sender?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4813a85-6bd8-550a-b9ea-a275d48d5660",
+              "leftValue": "={{ $('Error Trigger').first().json.workflow.name }}",
+              "rightValue": "={{ $('Config').first().json.batch_workflow_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "93270e30-8e9c-5084-ab12-7b3549557ba2",
+      "name": "Pause campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.api_base_url }}/campaigns/{{ $('Config').first().json.campaign_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"status\": \"paused\"}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "defibApiKeyCred1",
+          "name": "defib API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "notes": "Circuit breaker: stays paused until a human resumes it."
+    },
+    {
+      "id": "89ee06bb-76c7-5530-8e4d-d0bd1c7af510",
+      "name": "Slack: error alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "=🚨 *{{ $('Error Trigger').first().json.workflow.name }}* failed\n{{ $('Error Trigger').first().json.execution.error?.message || 'No error message' }}\nLast node: {{ $('Error Trigger').first().json.execution.lastNodeExecuted || 'unknown' }}{{ $('Pause campaign').isExecuted ? ($('Pause campaign').first().json.status === 'paused' ? '\\n*Campaign paused.* Resume with PATCH /campaigns/' + $('Config').first().json.campaign_id + ' {\"status\": \"active\"} once fixed.' : '\\n*Could not pause the campaign: pause it by hand.*') : '' }}\n{{ $('Error Trigger').first().json.execution.url ? '<' + $('Error Trigger').first().json.execution.url + '|Open the execution>' : '' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "slackBotCred0001",
+          "name": "Slack bot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "From the batch sender?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From the batch sender?": {
+      "main": [
+        [
+          {
+            "node": "Pause campaign",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause campaign": {
+      "main": [
+        [
+          {
+            "node": "Slack: error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
