@@ -57,3 +57,23 @@ def test_app_refuses_to_start_without_database_url(monkeypatch):
         importlib.reload(app.config)
     monkeypatch.setenv("DATABASE_URL", url)
     importlib.reload(app.config)
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"GHL_MODE": "sometimes"},
+        {"GHL_MODE": "live", "GHL_API_TOKEN": ""},
+        {"BUSINESS_NAME": ""},
+        {"OPT_OUT_TEMPLATE": "- {business}"},  # no STOP instruction
+    ],
+)
+def test_app_refuses_to_start_with_unsafe_send_settings(monkeypatch, env):
+    import app.config
+
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(RuntimeError):
+        importlib.reload(app.config)
+    monkeypatch.undo()
+    importlib.reload(app.config)

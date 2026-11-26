@@ -5,8 +5,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import campaigns, contacts
+from app import campaigns, contacts, messages
 from app.auth import require_api_key
+from app.errors import ApiError
 
 app = FastAPI(title="defib")
 
@@ -19,6 +20,12 @@ def error(status: int, message: str) -> JSONResponse:
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     return error(exc.status_code, str(exc.detail))
+
+
+@app.exception_handler(ApiError)
+async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return JSONResponse(status_code=exc.status, content={"code": exc.code, "message": exc.message}, headers=headers)
 
 
 @app.exception_handler(RequestValidationError)
@@ -48,4 +55,5 @@ def auth_check() -> dict:
 
 api.include_router(campaigns.router)
 api.include_router(contacts.router)
+api.include_router(messages.router)
 app.include_router(api)

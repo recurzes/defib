@@ -9,6 +9,10 @@ from psycopg.rows import dict_row
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
 os.environ.setdefault("API_KEY", "test-key")
+# Forced, so a GHL_MODE=live in your shell can never make tests send real SMS.
+os.environ["GHL_MODE"] = "mock"
+os.environ["BUSINESS_NAME"] = "Acme Lawn Care"
+os.environ.pop("OPT_OUT_TEMPLATE", None)
 # Always override, so tests never touch a real DATABASE_URL from your shell.
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "postgresql://unused"
 

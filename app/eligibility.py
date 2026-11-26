@@ -7,6 +7,8 @@ from app import config
 
 # Outbound rows that count toward the daily limit.
 COUNTED_STATUSES = ("queued", "sent")
+# Dry-run rows only matter while the campaign is still in dry run: once it goes live they
+# neither use up the daily limit nor hide the contact (POST /messages replaces them).
 
 
 def eligible_contacts(db: psycopg.Connection, campaign_id: UUID, now: datetime, limit: int) -> list[dict] | None:
@@ -16,6 +18,7 @@ def eligible_contacts(db: psycopg.Connection, campaign_id: UUID, now: datetime, 
                   (select count(*) from messages m
                     where m.campaign_id = c.id and m.direction = 'outbound'
                       and m.status = any(%(counted)s)
+                      and (not m.dry_run or c.dry_run)
                       -- "today" is midnight-to-midnight in the campaign's timezone
                       and m.created_at >= date_trunc('day', %(now)s at time zone c.timezone) at time zone c.timezone
                   ) as sent_today
@@ -39,7 +42,8 @@ def eligible_contacts(db: psycopg.Connection, campaign_id: UUID, now: datetime, 
               and not exists (select 1 from opt_outs o where o.phone = ct.phone)
               and (ct.last_contact_at is null or ct.last_contact_at < %(now)s - make_interval(days => %(cooldown)s))
               and not exists (select 1 from messages m
-                               where m.campaign_id = c.id and m.contact_id = ct.id and m.direction = 'outbound')
+                               where m.campaign_id = c.id and m.contact_id = ct.id and m.direction = 'outbound'
+                                 and (not m.dry_run or c.dry_run))
               and (%(now)s at time zone coalesce(ct.timezone, c.timezone))::time >= c.window_start
               and (%(now)s at time zone coalesce(ct.timezone, c.timezone))::time < c.window_end
             order by ct.last_contact_at nulls first, ct.id
