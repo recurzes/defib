@@ -71,3 +71,26 @@ curl -X POST "$BASE_URL/contacts/import" -H "X-API-Key: $API_KEY" -H "Content-Ty
 - `200` with `tagged: true|false` (unknown senders can't be tagged). `409 opted_out` for an opt-out reply. `503` + `Retry-After` if GHL is down: the intent is saved, call again to tag.
 
 `GET /campaigns/{id}/stats[?date=YYYY-MM-DD]` returns `sent`, `blocked`, `blocked_reasons`, `failed`, `dry_run`, `replies`, `opt_outs`, `interested`. `date` is a day in the campaign's timezone.
+
+## n8n workflows
+
+`n8n/workflows/` holds three exported workflows (no secrets); `n8n/prompts/` holds the AI prompts they embed.
+
+| Workflow | Trigger | Does |
+| --- | --- | --- |
+| `defib - Daily batch sender` | Weekdays 9:00 (+ manual) | `next-batch` → draft each message with OpenRouter → `POST /messages` (retry 429/503 3 times, skip 422) → Slack digest from `stats` |
+| `defib - Reply handler` | GHL inbound webhook | `POST /replies` → STOP: Slack note, stop. Else classify with OpenRouter → `PATCH /replies/{id}/intent` → Slack alert for interested / question / unclear |
+| `defib - Error alert` | Error Trigger | Slack alert; if the batch sender failed, pauses the campaign |
+
+Setup:
+1. Create four credentials in n8n (names must match):
+   - `defib API key`: Header Auth, name `X-API-Key`, value = `API_KEY`
+   - `OpenRouter API key`: Header Auth, name `Authorization`, value `Bearer <OpenRouter key>`
+   - `Slack bot`: Slack API, a bot token with `chat:write`, bot invited to the channel
+   - `GHL webhook secret`: Header Auth, any header name/value; GHL must send the same header
+2. Import the three files. Import `defib - Error alert` first, then pick it under **Settings → Error workflow** in the other two.
+3. Edit the **Config** node in each workflow (API URL, campaign id, Slack channel, ...). Set the batch sender's **Settings → Timezone** to the campaign's timezone.
+4. Publish all three. The error workflow must be published too, or n8n won't run it.
+5. In GHL, send inbound messages to the reply handler's production webhook URL with the secret header.
+
+Edit a prompt in `n8n/prompts/` and in the workflow's prompt node together; `tests/test_n8n_workflows.py` fails if they differ.
