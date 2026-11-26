@@ -1,0 +1,9 @@
+.git
+.venv
+.env
+notes
+tests
+supabase
+**/__pycache__
+.pytest_cache
+.idea

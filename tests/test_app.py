@@ -1,0 +1,48 @@
+import importlib
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_health_needs_no_key():
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_unknown_route_returns_code_and_message():
+    r = client.get("/nope")
+    assert r.status_code == 404
+    assert r.json() == {"code": "not_found", "message": "Not Found"}
+
+
+def test_missing_key_is_401():
+    r = client.get("/auth/check")
+    assert r.status_code == 401
+    assert r.json()["code"] == "unauthorized"
+
+
+def test_wrong_key_is_401():
+    r = client.get("/auth/check", headers={"X-API-Key": "wrong"})
+    assert r.status_code == 401
+    assert set(r.json()) == {"code", "message"}
+
+
+def test_right_key_passes():
+    r = client.get("/auth/check", headers={"X-API-Key": os.environ["API_KEY"]})
+    assert r.status_code == 200
+
+
+def test_app_refuses_to_start_without_key(monkeypatch):
+    import app.config
+
+    monkeypatch.delenv("API_KEY")
+    with pytest.raises(RuntimeError):
+        importlib.reload(app.config)
+    monkeypatch.setenv("API_KEY", "test-key")
+    importlib.reload(app.config)
