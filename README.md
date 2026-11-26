@@ -7,8 +7,8 @@ FastAPI service that decides who may be messaged, validates and sends SMS throug
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install -r requirements-dev.txt   # macOS/Linux: .venv/bin/pip
-cp .env.example .env                                  # then set API_KEY and DATABASE_URL
-API_KEY=dev-key DATABASE_URL=postgresql://... .venv/Scripts/uvicorn app.main:app --reload
+cp .env.example .env                                  # then fill it in
+API_KEY=dev-key DATABASE_URL=postgresql://... GHL_MODE=mock BUSINESS_NAME="Acme" .venv/Scripts/uvicorn app.main:app --reload
 ```
 
 Tests: database tests need a throwaway Postgres (they wipe its `public` schema) and skip without one.
@@ -22,12 +22,12 @@ Or with Docker:
 
 ```bash
 docker build -t defib .
-docker run --rm -p 8000:8000 -e API_KEY=dev-key -e DATABASE_URL=postgresql://... defib
+docker run --rm -p 8000:8000 --env-file .env defib
 ```
 
 ## Database
 
-Apply `supabase/migrations/20261126000000_init.sql` to your Supabase project (SQL Editor → paste → Run).
+Apply every file in `supabase/migrations/`, oldest first, to your Supabase project (SQL Editor → paste → Run).
 `supabase/tests/check_constraints.sql` checks the uniqueness rules and rolls back, leaving no data.
 
 ## Deploy (Dokploy)
@@ -46,3 +46,14 @@ Columns: `ghl_contact_id` and `phone` (required), `name`, `timezone` (IANA, e.g.
 ```bash
 curl -X POST "$BASE_URL/contacts/import" -H "X-API-Key: $API_KEY" -H "Content-Type: text/csv" --data-binary @contacts.csv
 ```
+
+## Sending
+
+`POST /messages` with `{"campaign_id", "contact_id", "draft"}` is the only way an SMS leaves.
+
+- A draft with a link, price or offer, or one that's too long, is replaced by a plain template (`fallback_reason` says why).
+- The opt-out line is always appended by the server.
+- `200`: stored message (`sent`, or `queued` + `dry_run: true`). A repeat call returns the same row.
+- `422`: blocked, don't retry (`code`: `opted_out`, `campaign_paused`, `contact_not_found`, `ghl_rejected`, `ghl_timeout`, ...).
+- `503` + `Retry-After`: retry with backoff (`ghl_unavailable`, `send_in_progress`).
+- With `dry_run` on, nothing is sent. Turning it off and calling again sends for real and replaces the dry-run row.
