@@ -1,0 +1,16 @@
+{
+  "_note": "SAMPLE, not captured: shaped like GHL's documented InboundMessage webhook. Replace with a real payload captured in n8n (task 14).",
+  "type": "InboundMessage",
+  "locationId": "loc-fake-0001",
+  "attachments": [],
+  "body": "Yes, interested! When can you come by?",
+  "contactId": "ghl-1",
+  "contentType": "text/plain",
+  "conversationId": "conv-fake-0001",
+  "dateAdded": "2026-11-26T15:00:00.000Z",
+  "direction": "inbound",
+  "messageType": "SMS",
+  "messageId": "msg-fake-0001",
+  "phone": "+12025550001",
+  "status": "delivered"
+}

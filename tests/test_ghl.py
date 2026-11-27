@@ -64,3 +64,31 @@ def test_mock_sends_nothing_and_returns_fake_id():
     mock = MockGHL()
     assert mock.send_sms("ghl-1", "Hi").startswith("mock-")
     assert list(mock.sent) == [("ghl-1", "Hi")]
+
+
+def test_add_tag_sends_the_right_request():
+    seen = {}
+
+    def handler(request):
+        seen["request"] = request
+        return httpx.Response(201, json={"tags": ["defib:interested"]})
+
+    ghl(handler).add_tag("ghl-1", "defib:interested")
+    assert seen["request"].url.path == "/contacts/ghl-1/tags"
+    assert json.loads(seen["request"].content) == {"tags": ["defib:interested"]}
+
+
+def test_add_tag_read_timeout_is_retryable_because_tagging_twice_is_harmless():
+    def handler(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(GHLRetryable):
+        ghl(handler).add_tag("ghl-1", "defib:interested")
+    with pytest.raises(GHLFailed):
+        ghl(lambda r: httpx.Response(404)).add_tag("ghl-1", "defib:interested")
+
+
+def test_mock_records_tags():
+    mock = MockGHL()
+    mock.add_tag("ghl-1", "defib:question")
+    assert list(mock.tags) == [("ghl-1", "defib:question")]
