@@ -1,0 +1,66 @@
+import json
+
+import httpx
+import pytest
+
+from app.ghl import GHLFailed, GHLRetryable, LiveGHL, MockGHL
+
+
+def ghl(handler):
+    return LiveGHL("fake-token", transport=httpx.MockTransport(handler))
+
+
+def test_success_returns_message_id_and_sends_the_right_request():
+    seen = {}
+
+    def handler(request):
+        seen["request"] = request
+        return httpx.Response(201, json={"conversationId": "conv-1", "messageId": "msg-1"})
+
+    assert ghl(handler).send_sms("ghl-1", "Hello") == "msg-1"
+    r = seen["request"]
+    assert r.url.path == "/conversations/messages"
+    assert r.headers["Authorization"] == "Bearer fake-token"
+    assert "Version" in r.headers
+    assert json.loads(r.content) == {"type": "SMS", "contactId": "ghl-1", "message": "Hello"}
+
+
+def test_429_is_retryable_with_ghl_retry_after():
+    with pytest.raises(GHLRetryable) as e:
+        ghl(lambda r: httpx.Response(429, headers={"Retry-After": "12"})).send_sms("ghl-1", "Hi")
+    assert e.value.retry_after == 12
+
+
+def test_5xx_is_retryable():
+    with pytest.raises(GHLRetryable):
+        ghl(lambda r: httpx.Response(502)).send_sms("ghl-1", "Hi")
+
+
+def test_connect_timeout_is_retryable():
+    def handler(request):
+        raise httpx.ConnectTimeout("slow", request=request)
+
+    with pytest.raises(GHLRetryable):
+        ghl(handler).send_sms("ghl-1", "Hi")
+
+
+def test_read_timeout_is_not_retried_because_ghl_may_have_sent():
+    def handler(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(GHLFailed) as e:
+        ghl(handler).send_sms("ghl-1", "Hi")
+    assert e.value.code == "ghl_timeout"
+
+
+def test_4xx_is_not_retryable():
+    with pytest.raises(GHLFailed) as e:
+        ghl(lambda r: httpx.Response(400, json={"message": "Contact has no phone"})).send_sms("ghl-1", "Hi")
+    assert e.value.code == "ghl_rejected"
+    assert "400" in str(e.value)
+
+
+def test_mock_sends_nothing_and_returns_fake_id():
+    mock = MockGHL()
+    assert mock.send_sms("ghl-1", "Hi").startswith("mock-")
+    assert list(mock.sent) == [("ghl-1", "Hi")]
