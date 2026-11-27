@@ -4,6 +4,7 @@ import psycopg
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from app import config
 from app.db import get_db
 from app.drafts import finalize
 from app.errors import ApiError
@@ -84,7 +85,8 @@ def send_message(body: MessageIn, db: psycopg.Connection = Depends(get_db), ghl=
         return row  # full flow ran, nothing sent; contact stays as it was
 
     try:
-        ghl_message_id = ghl.send_sms(contact["ghl_contact_id"], text)
+        send = ghl.send_email if config.MESSAGE_CHANNEL == "email" else ghl.send_sms
+        ghl_message_id = send(contact["ghl_contact_id"], text)
     except GHLRetryable as e:
         db.execute("update messages set status = 'failed', block_reason = %s where id = %s", [RETRYABLE, row["id"]])
         db.commit()

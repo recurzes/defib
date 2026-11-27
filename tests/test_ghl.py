@@ -25,6 +25,28 @@ def test_success_returns_message_id_and_sends_the_right_request():
     assert json.loads(r.content) == {"type": "SMS", "contactId": "ghl-1", "message": "Hello"}
 
 
+def test_send_email_sends_subject_and_escaped_html(monkeypatch):
+    monkeypatch.setattr("app.config.EMAIL_SUBJECT", "A note from Acme")
+    seen = {}
+
+    def handler(request):
+        seen["request"] = request
+        return httpx.Response(201, json={"conversationId": "conv-1", "messageId": "msg-2"})
+
+    assert ghl(handler).send_email("ghl-1", "Hi <Ada> & co") == "msg-2"
+    assert seen["request"].url.path == "/conversations/messages"
+    assert json.loads(seen["request"].content) == {
+        "type": "Email", "contactId": "ghl-1", "subject": "A note from Acme", "html": "Hi &lt;Ada&gt; &amp; co"
+    }
+
+
+def test_send_email_shares_the_error_mapping():
+    with pytest.raises(GHLRetryable):
+        ghl(lambda r: httpx.Response(503)).send_email("ghl-1", "Hi")
+    with pytest.raises(GHLFailed):
+        ghl(lambda r: httpx.Response(400)).send_email("ghl-1", "Hi")
+
+
 def test_429_is_retryable_with_ghl_retry_after():
     with pytest.raises(GHLRetryable) as e:
         ghl(lambda r: httpx.Response(429, headers={"Retry-After": "12"})).send_sms("ghl-1", "Hi")

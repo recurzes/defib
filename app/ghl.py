@@ -1,3 +1,4 @@
+import html
 import uuid
 from collections import deque
 
@@ -46,6 +47,11 @@ class LiveGHL:
         r = self._post("/conversations/messages", {"type": "SMS", "contactId": ghl_contact_id, "message": body})
         return r.json()["messageId"]
 
+    def send_email(self, ghl_contact_id: str, body: str) -> str:
+        # TODO: verify Email payload fields against HighLevel's conversations API docs
+        payload = {"type": "Email", "contactId": ghl_contact_id, "subject": config.EMAIL_SUBJECT, "html": html.escape(body)}
+        return self._post("/conversations/messages", payload).json()["messageId"]
+
     def add_tag(self, ghl_contact_id: str, tag: str) -> None:
         # TODO: verify route and Version header against HighLevel's contacts API docs
         try:
@@ -82,6 +88,8 @@ class MockGHL:
     def send_sms(self, ghl_contact_id: str, body: str) -> str:
         self.sent.append((ghl_contact_id, body))
         return f"mock-{uuid.uuid4()}"
+
+    send_email = send_sms
 
     def add_tag(self, ghl_contact_id: str, tag: str) -> None:
         self.tags.append((ghl_contact_id, tag))

@@ -63,6 +63,7 @@ def test_app_refuses_to_start_without_database_url(monkeypatch):
     "env",
     [
         {"GHL_MODE": "sometimes"},
+        {"MESSAGE_CHANNEL": "fax"},
         {"GHL_MODE": "live", "GHL_API_TOKEN": ""},
         {"BUSINESS_NAME": ""},
         {"OPT_OUT_TEMPLATE": "- {business}"},  # no STOP instruction
