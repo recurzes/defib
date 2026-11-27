@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import campaigns, contacts
 from app.auth import require_api_key
 
 app = FastAPI(title="defib")
@@ -45,4 +46,6 @@ def auth_check() -> dict:
     return {"status": "ok"}
 
 
+api.include_router(campaigns.router)
+api.include_router(contacts.router)
 app.include_router(api)

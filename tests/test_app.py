@@ -46,3 +46,14 @@ def test_app_refuses_to_start_without_key(monkeypatch):
         importlib.reload(app.config)
     monkeypatch.setenv("API_KEY", "test-key")
     importlib.reload(app.config)
+
+
+def test_app_refuses_to_start_without_database_url(monkeypatch):
+    import app.config
+
+    url = os.environ["DATABASE_URL"]
+    monkeypatch.delenv("DATABASE_URL")
+    with pytest.raises(RuntimeError):
+        importlib.reload(app.config)
+    monkeypatch.setenv("DATABASE_URL", url)
+    importlib.reload(app.config)
