@@ -63,3 +63,14 @@ def test_missing_required_column_is_422(db, client):
     r = post_csv(client, "name,phone\nAda,+12025550101\n")
     assert r.status_code == 422
     assert "ghl_contact_id" in r.json()["message"]
+
+
+def test_demo_csv_shows_every_skip_reason(db, client):
+    # demo/contacts.csv is the Loom's step 2: the opt-out is recorded first with a STOP reply.
+    from pathlib import Path
+
+    assert client.post("/replies", json={"phone": "+12025550199", "body": "STOP"}).json()["opt_out"] is True
+    csv_body = (Path(__file__).parent.parent / "demo" / "contacts.csv").read_bytes()
+    r = client.post("/contacts/import", content=csv_body, headers={"Content-Type": "text/csv"})
+    assert r.json() == {"imported": 26, "duplicates_skipped": 2, "opted_out_skipped": 1,
+                        "invalid": [{"row": 29, "reason": "invalid phone: 555-12"}]}
