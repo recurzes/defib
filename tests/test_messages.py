@@ -14,6 +14,7 @@ class FakeGHL:
     def __init__(self):
         self.calls = []
         self.tags = []
+        self.emails = []
         self.error = None
 
     def send_sms(self, ghl_contact_id, body):
@@ -21,6 +22,10 @@ class FakeGHL:
         if self.error:
             raise self.error
         return f"ghl-msg-{len(self.calls)}"
+
+    def send_email(self, ghl_contact_id, body):
+        self.emails.append((ghl_contact_id, body))
+        return self.send_sms(ghl_contact_id, body)
 
     def add_tag(self, ghl_contact_id, tag):
         self.tags.append((ghl_contact_id, tag))
@@ -72,6 +77,15 @@ def test_happy_path_sends_stores_and_marks_contact(db, client, ghl):
     assert ghl.calls == [("ghl-1", f"{DRAFT} {OPT_OUT}")]
     c = db.execute("select status, last_contact_at from contacts where id = %s", [cont]).fetchone()
     assert c["status"] == "contacted" and c["last_contact_at"] is not None
+
+
+def test_email_channel_sends_through_send_email(db, client, ghl, monkeypatch):
+    monkeypatch.setattr("app.config.MESSAGE_CHANNEL", "email")
+    camp, cont = campaign(db), contact(db)
+    r = send(client, camp, cont)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "sent"
+    assert ghl.emails == [("ghl-1", f"{DRAFT} {OPT_OUT}")]
 
 
 def test_repeat_call_returns_stored_result_and_sends_nothing(db, client, ghl):

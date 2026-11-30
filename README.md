@@ -84,6 +84,8 @@ One bug turned up and was fixed: after a GHL outage, contacts whose send had fai
 | `GHL_API_TOKEN` | When `live`, secret | GHL API auth (send SMS, tag contacts) | GHL sub-account → Settings → Private Integrations |
 | `BUSINESS_NAME` | Yes | Name in the opt-out line | Your business |
 | `OPT_OUT_TEMPLATE` | No | Opt-out wording; `{business}` is replaced; must contain `STOP` | Default `- {business}. Reply STOP to opt out.` |
+| `MESSAGE_CHANNEL` | No | `sms` (default) or `email`; email goes to the GHL contact's email (for sandboxes that can't send SMS) | Default `sms` |
+| `EMAIL_SUBJECT` | No | Subject line when `MESSAGE_CHANNEL=email` | Default `A note from {BUSINESS_NAME}` |
 | `COOLDOWN_DAYS` | No | Days a contact is skipped after being contacted | Default `30` |
 | `DEFAULT_PHONE_REGION` | No | Region for numbers without `+country` | Default `US` |
 | `GHL_BASE_URL` | No | Only for failure drills (a dead address simulates GHL down) | Leave unset |

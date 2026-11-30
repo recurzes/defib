@@ -24,11 +24,16 @@ if GHL_MODE == "live" and not GHL_API_TOKEN:
     raise RuntimeError("GHL_API_TOKEN environment variable is not set (required when GHL_MODE=live)")
 # GHL API base URL (optional). Only change it for failure drills, e.g. a dead address to simulate GHL being down.
 GHL_BASE_URL = os.environ.get("GHL_BASE_URL", "https://services.leadconnectorhq.com")
+# "sms" (default) or "email": email goes to the GHL contact's email, e.g. in a sandbox that can't send SMS.
+MESSAGE_CHANNEL = os.environ.get("MESSAGE_CHANNEL", "sms")
+if MESSAGE_CHANNEL not in ("sms", "email"):
+    raise RuntimeError("MESSAGE_CHANNEL must be 'sms' or 'email'")
 
 # Appended server-side to every message; the AI never writes it.
 BUSINESS_NAME = os.environ.get("BUSINESS_NAME", "")
 if not BUSINESS_NAME:
     raise RuntimeError("BUSINESS_NAME environment variable is not set")
+EMAIL_SUBJECT = os.environ.get("EMAIL_SUBJECT", f"A note from {BUSINESS_NAME}")
 # Plain hyphen, not an em dash: one non-GSM character makes the whole SMS cost ~2x the segments.
 OPT_OUT_LINE = os.environ.get("OPT_OUT_TEMPLATE", "- {business}. Reply STOP to opt out.").format(business=BUSINESS_NAME)
 if "STOP" not in OPT_OUT_LINE:
