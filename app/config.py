@@ -22,6 +22,8 @@ if GHL_MODE not in ("mock", "live"):
 GHL_API_TOKEN = os.environ.get("GHL_API_TOKEN", "")
 if GHL_MODE == "live" and not GHL_API_TOKEN:
     raise RuntimeError("GHL_API_TOKEN environment variable is not set (required when GHL_MODE=live)")
+# GHL API base URL (optional). Only change it for failure drills, e.g. a dead address to simulate GHL being down.
+GHL_BASE_URL = os.environ.get("GHL_BASE_URL", "https://services.leadconnectorhq.com")
 
 # Appended server-side to every message; the AI never writes it.
 BUSINESS_NAME = os.environ.get("BUSINESS_NAME", "")

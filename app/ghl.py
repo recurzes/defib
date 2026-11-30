@@ -5,7 +5,7 @@ import httpx
 
 from app import config
 
-BASE_URL = "https://services.leadconnectorhq.com"
+BASE_URL = config.GHL_BASE_URL
 API_VERSION = "2021-04-15"  # TODO: verify against HighLevel's current API docs
 TIMEOUT = httpx.Timeout(10.0)
 

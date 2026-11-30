@@ -4,6 +4,7 @@ from uuid import UUID
 import psycopg
 
 from app import config
+from app.messages import RETRYABLE
 
 # Outbound rows that count toward the daily limit.
 COUNTED_STATUSES = ("queued", "sent")
@@ -43,10 +44,12 @@ def eligible_contacts(db: psycopg.Connection, campaign_id: UUID, now: datetime, 
               and (ct.last_contact_at is null or ct.last_contact_at < %(now)s - make_interval(days => %(cooldown)s))
               and not exists (select 1 from messages m
                                where m.campaign_id = c.id and m.contact_id = ct.id and m.direction = 'outbound'
-                                 and (not m.dry_run or c.dry_run))
+                                 and (not m.dry_run or c.dry_run)
+                                 -- GHL was down, nothing went out: POST /messages sends it again
+                                 and not (m.status = 'failed' and m.block_reason is not distinct from %(retryable)s))
               and (%(now)s at time zone coalesce(ct.timezone, c.timezone))::time >= c.window_start
               and (%(now)s at time zone coalesce(ct.timezone, c.timezone))::time < c.window_end
             order by ct.last_contact_at nulls first, ct.id
             limit %(remaining)s""",
-        {"id": campaign_id, "now": now, "cooldown": config.COOLDOWN_DAYS, "remaining": remaining},
+        {"id": campaign_id, "now": now, "cooldown": config.COOLDOWN_DAYS, "remaining": remaining, "retryable": RETRYABLE},
     ).fetchall()

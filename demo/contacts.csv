@@ -1,0 +1,31 @@
+ghl_contact_id,name,phone,timezone,last_service,last_contact_at
+demo-01,Ada Example,+1 202-555-0100,America/New_York,gutter cleaning,2025-01-01
+demo-02,Ben Example,+1 202-555-0101,America/Chicago,lawn care,2025-02-02
+demo-03,Cara Example,+1 202-555-0102,America/Denver,window cleaning,2025-03-03
+demo-04,Dev Example,+1 202-555-0103,America/Los_Angeles,pressure washing,2025-04-04
+demo-05,Ema Example,+1 202-555-0104,,hedge trimming,2025-05-05
+demo-06,Finn Example,+1 202-555-0105,America/New_York,leaf removal,2025-06-06
+demo-07,Gia Example,+1 202-555-0106,America/Chicago,gutter cleaning,2025-07-07
+demo-08,Hal Example,+1 202-555-0107,America/Denver,lawn care,2025-08-08
+demo-03,Cara Example (same GHL id),+1 202-555-0102,America/Denver,window cleaning,2025-03-03
+demo-09,Ines Example,+1 202-555-0108,America/Los_Angeles,window cleaning,2025-09-09
+demo-10,Jon Example,+1 202-555-0109,,pressure washing,2025-01-10
+demo-11,Kai Example,+1 202-555-0110,America/New_York,hedge trimming,2025-02-11
+demo-12,Lena Example,+1 202-555-0111,America/Chicago,leaf removal,2025-03-12
+demo-13,Milo Example,+1 202-555-0112,America/Denver,gutter cleaning,2025-04-13
+demo-14,Nia Example,+1 202-555-0113,America/Los_Angeles,lawn care,2025-05-14
+demo-15,Omar Example,+1 202-555-0114,,window cleaning,2025-06-15
+demo-16,Pia Example,+1 202-555-0115,America/New_York,pressure washing,2025-07-16
+demo-dup-phone,Finn Example,(202) 555-0105,America/New_York,leaf removal,2025-06-06
+demo-17,Quinn Example,+1 202-555-0116,America/Chicago,hedge trimming,2025-08-17
+demo-18,Rae Example,+1 202-555-0117,America/Denver,leaf removal,2025-09-18
+demo-19,Sam Example,+1 202-555-0118,America/Los_Angeles,gutter cleaning,2025-01-19
+demo-20,Tess Example,+1 202-555-0119,,lawn care,2025-02-20
+demo-opted-out,Opted Out Example,+1 202-555-0199,,lawn care,2025-02-02
+demo-21,Uma Example,+1 202-555-0120,America/New_York,window cleaning,2025-03-21
+demo-22,Vic Example,+1 202-555-0121,America/Chicago,pressure washing,2025-04-22
+demo-23,Wren Example,+1 202-555-0122,America/Denver,hedge trimming,2025-05-23
+demo-24,Xan Example,+1 202-555-0123,America/Los_Angeles,leaf removal,2025-06-24
+demo-bad-phone,Bad Phone Example,555-12,,lawn care,2025-03-03
+demo-25,Yara Example,+1 202-555-0124,,gutter cleaning,2025-07-25
+demo-26,Zed Example,+1 202-555-0125,America/New_York,lawn care,2025-08-26

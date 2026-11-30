@@ -64,6 +64,19 @@ def test_contact_already_messaged_in_this_campaign_is_excluded(db):
     assert ids(db, camp) == {fresh}
 
 
+def test_send_that_failed_because_ghl_was_down_is_offered_again(db):
+    # Drill 23: GHL outage → n8n gives up → campaign paused. After resuming, those contacts must come back.
+    camp = campaign(db)
+    retry, rejected, unknown = contact(db, 1), contact(db, 2), contact(db, 3)
+    for cont, reason in ((retry, "ghl_unavailable"), (rejected, "ghl_rejected"), (unknown, "ghl_timeout")):
+        db.execute(
+            "insert into messages (campaign_id, contact_id, direction, body, status, block_reason) "
+            "values (%s, %s, 'outbound', 'hi', 'failed', %s)",
+            [camp, cont, reason],
+        )
+    assert ids(db, camp) == {retry}  # rejected: never retry; timeout: may already have been sent
+
+
 def test_daily_limit_reached_returns_empty(db):
     camp = campaign(db, daily_limit=2)
     a, b, c = contact(db, 1), contact(db, 2), contact(db, 3)
