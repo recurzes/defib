@@ -39,9 +39,9 @@ def receive_reply(body: ReplyIn, db: psycopg.Connection = Depends(get_db)) -> di
     phone = normalize_phone(body.phone) if body.phone else None
     contact = None
     if body.ghl_contact_id:
-        contact = db.execute("select id, phone from contacts where ghl_contact_id = %s", [body.ghl_contact_id]).fetchone()
+        contact = db.execute("select id, phone, name from contacts where ghl_contact_id = %s", [body.ghl_contact_id]).fetchone()
     if contact is None and phone:
-        contact = db.execute("select id, phone from contacts where phone = %s order by created_at limit 1", [phone]).fetchone()
+        contact = db.execute("select id, phone, name from contacts where phone = %s order by created_at limit 1", [phone]).fetchone()
 
     campaign_id = None
     if contact:  # the campaign that last actually texted them
@@ -75,7 +75,7 @@ def receive_reply(body: ReplyIn, db: psycopg.Connection = Depends(get_db)) -> di
             [opt_out, contact["id"]],
         )
     db.commit()  # the opt-out is durable before n8n hears back
-    return row | {"opt_out": opt_out}
+    return row | {"opt_out": opt_out, "contact_name": contact and contact["name"]}  # name for the Slack alert
 
 
 @router.patch("/{reply_id}/intent")

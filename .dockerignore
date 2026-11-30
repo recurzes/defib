@@ -7,3 +7,4 @@ supabase
 **/__pycache__
 .pytest_cache
 .idea
+n8n

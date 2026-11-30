@@ -48,7 +48,7 @@ def test_normal_reply_is_stored_and_matched_to_the_campaign(db, client, ghl):
     r = reply(client)
     assert r.status_code == 201, r.text
     row = r.json()
-    assert row["opt_out"] is False
+    assert row["opt_out"] is False and row["contact_name"] == "Ada Example"
     assert (row["direction"], row["body"], row["intent"]) == ("inbound", FIXTURE["body"], None)
     assert (row["campaign_id"], row["contact_id"]) == (camp, cont)
     assert (row["ghl_message_id"], row["from_phone"]) == ("msg-fake-0001", "+12025550001")
@@ -76,7 +76,7 @@ def test_matches_contact_by_phone_in_any_format(db, client, ghl):
 def test_unknown_sender_is_stored_and_a_stop_still_opts_out(db, client, ghl):
     r = reply(client, "STOP", ghl_contact_id="ghl-unknown", phone="+12025559999")
     assert r.status_code == 201
-    assert (r.json()["contact_id"], r.json()["campaign_id"]) == (None, None)
+    assert (r.json()["contact_id"], r.json()["campaign_id"], r.json()["contact_name"]) == (None, None, None)
     assert opted_out(db, "+12025559999")
     assert reply(client, "hello?", ghl_contact_id=None, phone=None).status_code == 201  # nothing to match, still stored
 
